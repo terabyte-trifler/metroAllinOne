@@ -424,14 +424,23 @@ export default function PlatformSafetyPage() {
             </div>
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-white p-3.5">
-            <div className="text-[11px] uppercase text-neutral-500">Train Present</div>
+            <div className="text-[11px] uppercase text-neutral-500">Train</div>
             <div className="mt-1 text-lg font-semibold">
-              {liveState?.trainPresent
-                ? liveState.trainFromMemory
-                  ? "Yes (6s memory)"
-                  : "Yes"
-                : "No"}
+              {!liveState?.trainPresent || liveState.trainState === "none"
+                ? "No"
+                : liveState.trainState === "stopped"
+                  ? "Stopped · doors open"
+                  : liveState.trainState === "departing"
+                    ? liveState.trainFromMemory
+                      ? "Departing (6s memory)"
+                      : "Departing"
+                    : "Arriving"}
             </div>
+            {liveState?.boarding && (
+              <div className="mt-0.5 text-xs font-medium text-emerald-700">
+                Boarding: edge crossings OK
+              </div>
+            )}
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-white p-3.5">
             <div className="text-[11px] uppercase text-neutral-500">

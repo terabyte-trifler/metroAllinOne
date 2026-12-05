@@ -1194,6 +1194,10 @@ const PLATFORM_FRAME_SCHEMA: Schema = {
     on_track: { type: Type.INTEGER },
     train_present: { type: Type.BOOLEAN },
     train_confidence: { type: Type.NUMBER },
+    train_state: {
+      type: Type.STRING,
+      enum: ["none", "approaching", "stopped", "departing"],
+    },
     object_on_track: { type: Type.BOOLEAN },
     fall: { type: Type.BOOLEAN },
     overcrowded: { type: Type.BOOLEAN },
@@ -1205,6 +1209,7 @@ const PLATFORM_FRAME_SCHEMA: Schema = {
     "on_track",
     "train_present",
     "train_confidence",
+    "train_state",
     "object_on_track",
     "fall",
     "overcrowded",
@@ -1218,6 +1223,7 @@ export interface PlatformFrameReading {
   on_track: number;
   train_present: boolean;
   train_confidence: number;
+  train_state: "none" | "approaching" | "stopped" | "departing";
   object_on_track: boolean;
   fall: boolean;
   overcrowded: boolean;
@@ -1235,6 +1241,7 @@ Count what you can actually see:
 - beyond_line: people standing between the yellow safety (tactile) line and the platform edge, or leaning over the edge. If no yellow line is visible, count people within about one step of the edge.
 - on_track: people on the track bed below the platform.
 - train_present: a train is at or entering the platform; train_confidence 0-1.
+- train_state: "none" if no train; "stopped" if a train is standing still at the platform (typically doors open, people boarding or alighting); "approaching" if it is entering or moving towards the platform; "departing" if it is pulling away. If you cannot tell whether it is moving, use "approaching".
 - object_on_track: a bag, bottle or other object lying on the track.
 - fall: someone lying or fallen on the platform.
 - overcrowded: the platform near the edge is packed (people pressed toward the edge).

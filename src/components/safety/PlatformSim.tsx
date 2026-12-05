@@ -28,7 +28,9 @@ export function PlatformSim({
   const [bagOnTrack, setBagOnTrack] = useState(false);
   const [fallen, setFallen] = useState(false);
   const [crowdSurge, setCrowdSurge] = useState(false);
-  const [trainHere, setTrainHere] = useState(false);
+  // "arriving" = moving train (danger at the edge); "stopped" = doors open, boarding
+  const [trainMode, setTrainMode] = useState<"none" | "arriving" | "stopped">("none");
+  const trainHere = trainMode !== "none";
 
   const stateRef = useRef({
     crossLine,
@@ -37,6 +39,7 @@ export function PlatformSim({
     fallen,
     crowdSurge,
     trainHere,
+    trainMode,
   });
   stateRef.current = {
     crossLine,
@@ -45,6 +48,7 @@ export function PlatformSim({
     fallen,
     crowdSurge,
     trainHere,
+    trainMode,
   };
 
   // Webcam lifecycle
@@ -228,7 +232,8 @@ export function PlatformSim({
         const descParts: string[] = [];
         if (st.onTrack) descParts.push("Person T1 on the track bed");
         if (st.crossLine) descParts.push("Person P1 past the yellow safety line");
-        if (st.trainHere) descParts.push("Metro train at platform");
+        if (st.trainMode === "stopped") descParts.push("Metro train stopped at platform, doors open");
+        if (st.trainMode === "arriving") descParts.push("Metro train entering the platform");
         if (st.bagOnTrack) descParts.push("Unattended bag on track");
         if (st.fallen) descParts.push("Passenger fallen on platform");
         if (st.crowdSurge) descParts.push("Platform edge densely crowded");
@@ -239,6 +244,8 @@ export function PlatformSim({
           onTrack: st.onTrack ? 1 : 0,
           trainPresent: st.trainHere,
           trainConfidence: st.trainHere ? 0.98 : 0,
+          trainState:
+            st.trainMode === "stopped" ? "stopped" : st.trainMode === "arriving" ? "approaching" : "none",
           objectOnTrack: st.bagOnTrack,
           fall: st.fallen,
           overcrowded: st.crowdSurge,
@@ -357,15 +364,27 @@ export function PlatformSim({
             </button>
             <button
               type="button"
-              onClick={() => setTrainHere((v) => !v)}
+              onClick={() => setTrainMode((m) => (m === "arriving" ? "none" : "arriving"))}
               className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl border px-3 text-xs font-medium ${
-                trainHere
+                trainMode === "arriving"
+                  ? "border-red-600 bg-red-100 text-red-950"
+                  : "border-neutral-300 bg-white"
+              }`}
+            >
+              <Train className="h-3.5 w-3.5" />
+              <span>Train arriving</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrainMode((m) => (m === "stopped" ? "none" : "stopped"))}
+              className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl border px-3 text-xs font-medium ${
+                trainMode === "stopped"
                   ? "border-pink-600 bg-pink-100 text-pink-950"
                   : "border-neutral-300 bg-white"
               }`}
             >
               <Train className="h-3.5 w-3.5" />
-              <span>Train at platform</span>
+              <span>Train stopped (doors open)</span>
             </button>
             <button
               type="button"
@@ -419,7 +438,7 @@ export function PlatformSim({
                 setBagOnTrack(false);
                 setFallen(false);
                 setCrowdSurge(false);
-                setTrainHere(false);
+                setTrainMode("none");
               }}
               className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-neutral-300 bg-neutral-50 px-3 text-xs font-medium"
             >

@@ -13,12 +13,20 @@ export type HazardSeverity = "critical" | "high";
 export type RiskLevel = "critical" | "high" | "clear";
 export type SafetySource = "demo" | "camera" | "upload";
 
+/**
+ * What the train is doing. "stopped" = at the platform with doors open (boarding);
+ * a moving train ("approaching" / "departing") is the dangerous case.
+ */
+export type TrainState = "none" | "approaching" | "stopped" | "departing";
+
 export interface SafetyObservation {
   peopleCount: number;
   beyondLine: number;
   onTrack: number;
   trainPresent: boolean;
   trainConfidence: number; // 0..1
+  /** Missing while a train is present → treated as "approaching" (safer). */
+  trainState?: TrainState;
   objectOnTrack: boolean;
   fall: boolean;
   overcrowded: boolean;
@@ -90,6 +98,10 @@ export interface SafetyLiveState {
   trainConfidence: number;
   trainFromMemory: boolean;
   trainForcedUntil: number;
+  /** Effective train state after memory / operator override. */
+  trainState: TrainState;
+  /** People past the line / in the track zone while a stopped train boards: not a hazard. */
+  boarding: boolean;
   peopleCount: number;
   beyondLine: number;
   pendingHazards: Array<{ type: HazardType; frames: number; needed: number }>;
@@ -197,6 +209,8 @@ function defaultMemory(now = Date.now()): StationSafetyMemory {
       trainConfidence: 0,
       trainFromMemory: false,
       trainForcedUntil: 0,
+      trainState: "none",
+      boarding: false,
       peopleCount: 0,
       beyondLine: 0,
       pendingHazards: [],
@@ -226,6 +240,7 @@ export function forceSafetyTrain(
   const mem = map.get(stationId) ?? defaultMemory(now);
   mem.trainForcedUntil = now + durationMs;
   mem.live.trainPresent = true;
+  mem.live.trainState = "approaching";
   mem.live.trainForcedUntil = mem.trainForcedUntil;
   mem.live.updatedAt = now;
   map.set(stationId, mem);
@@ -241,6 +256,8 @@ export function evaluateFrameHazards(
 ): {
   effectiveTrain: boolean;
   seenTrain: boolean;
+  trainState: TrainState;
+  boarding: boolean;
   hazards: HazardType[];
   risk: RiskLevel;
 } {
@@ -249,11 +266,27 @@ export function evaluateFrameHazards(
     seenTrain || opts?.trainFromMemory || opts?.trainForced
   );
 
+  // Effective train state. The operator's "train approaching" and the memory of a
+  // train that just left the frame both mean a MOVING train.
+  let trainState: TrainState = "none";
+  if (opts?.trainForced) trainState = "approaching";
+  else if (seenTrain) {
+    const reported = obs.trainState;
+    trainState =
+      reported === "stopped" || reported === "departing" ? reported : "approaching";
+  } else if (opts?.trainFromMemory) trainState = "departing";
+
+  const trainStopped = trainState === "stopped";
+  const trainMoving = trainState === "approaching" || trainState === "departing";
+
   const hazards: HazardType[] = [];
-  if (obs.onTrack > 0) hazards.push("person_on_track");
-  if (obs.beyondLine > 0) {
-    hazards.push(effectiveTrain ? "edge_breach_train" : "edge_breach");
+  // A stopped train occupies the track and its doors are open: people at the edge
+  // or read as "on track" are boarding, not in danger.
+  if (obs.onTrack > 0 && !trainStopped) hazards.push("person_on_track");
+  if (obs.beyondLine > 0 && !trainStopped) {
+    hazards.push(trainMoving ? "edge_breach_train" : "edge_breach");
   }
+  const boarding = trainStopped && (obs.beyondLine > 0 || obs.onTrack > 0);
   if (obs.objectOnTrack) hazards.push("object_on_track");
   if (obs.fall) hazards.push("fall");
   if (obs.overcrowded) hazards.push("overcrowding");
@@ -267,7 +300,7 @@ export function evaluateFrameHazards(
     risk = "high";
   }
 
-  return { effectiveTrain, seenTrain, hazards, risk };
+  return { effectiveTrain, seenTrain, trainState, boarding, hazards, risk };
 }
 
 function sameHazardFamily(a: HazardType, b: HazardType): boolean {
@@ -378,10 +411,10 @@ export async function processSafetyObservation(params: {
   });
 
   // Update consecutive streaks (§6.14)
-  const hasTrack = evalRes.hazards.includes("person_on_track");
-  const hasEdge =
-    evalRes.hazards.includes("edge_breach") ||
-    evalRes.hazards.includes("edge_breach_train");
+  // Streaks count raw presence (even while boarding is suppressed), so a person
+  // still past the line when the train starts moving confirms at once.
+  const hasTrack = obs.onTrack > 0;
+  const hasEdge = obs.beyondLine > 0;
   const hasObj = evalRes.hazards.includes("object_on_track");
   const hasFall = evalRes.hazards.includes("fall");
   const hasCrowd = evalRes.hazards.includes("overcrowding");
@@ -428,10 +461,14 @@ export async function processSafetyObservation(params: {
           : 0,
     trainFromMemory: fromMemory,
     trainForcedUntil: mem.trainForcedUntil,
+    trainState: evalRes.trainState,
+    boarding: evalRes.boarding,
     peopleCount: obs.peopleCount,
     beyondLine: obs.beyondLine,
     pendingHazards,
-    description: obs.description || "Platform frame analyzed.",
+    description: evalRes.boarding
+      ? `Boarding: train stopped at the platform, doors open. ${obs.description || ""}`.trim()
+      : obs.description || "Platform frame analyzed.",
     updatedAt: now,
   };
   map.set(stationId, mem);
@@ -447,7 +484,7 @@ export async function processSafetyObservation(params: {
       : null;
 
   const trainLabel = seenTrain
-    ? `present (${Math.round(obs.trainConfidence * 100)}% sure)`
+    ? `${evalRes.trainState === "stopped" ? "stopped at platform" : evalRes.trainState === "departing" ? "departing" : "approaching / entering"} (${Math.round(obs.trainConfidence * 100)}% sure)`
     : fromMemory
       ? "just left the frame (remembered)"
       : forced

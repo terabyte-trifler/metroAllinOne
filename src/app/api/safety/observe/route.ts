@@ -10,7 +10,10 @@ import {
   processSafetyObservation,
   type SafetyObservation,
   type SafetySource,
+  type TrainState,
 } from "@/lib/safety";
+
+const TRAIN_STATES: TrainState[] = ["none", "approaching", "stopped", "departing"];
 
 export const runtime = "nodejs";
 
@@ -59,6 +62,9 @@ export async function POST(req: Request) {
       onTrack: Math.max(0, Math.round(Number(o.onTrack ?? 0))),
       trainPresent: Boolean(o.trainPresent),
       trainConfidence: Number(o.trainConfidence ?? (o.trainPresent ? 1 : 0)),
+      ...(TRAIN_STATES.includes(o.trainState as TrainState)
+        ? { trainState: o.trainState as TrainState }
+        : {}),
       objectOnTrack: Boolean(o.objectOnTrack),
       fall: Boolean(o.fall),
       overcrowded: Boolean(o.overcrowded),
@@ -95,6 +101,11 @@ export async function POST(req: Request) {
       onTrack: Math.max(0, aiReading.on_track),
       trainPresent: Boolean(aiReading.train_present),
       trainConfidence: Number(aiReading.train_confidence || 0),
+      trainState: TRAIN_STATES.includes(aiReading.train_state)
+        ? aiReading.train_state
+        : aiReading.train_present
+          ? "approaching"
+          : "none",
       objectOnTrack: Boolean(aiReading.object_on_track),
       fall: Boolean(aiReading.fall),
       overcrowded: Boolean(aiReading.overcrowded),
