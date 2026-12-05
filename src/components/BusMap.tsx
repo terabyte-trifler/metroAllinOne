@@ -57,6 +57,12 @@ export function BusMap({
   const mapReadyRef = useRef(false);
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
+  // Map handlers are bound once in the "load" event; read the latest props through
+  // refs, or they keep the first render's closures (pickMode === null → taps ignored).
+  const onMapPickRef = useRef(onMapPick);
+  onMapPickRef.current = onMapPick;
+  const onSelectStationRef = useRef(onSelectStation);
+  onSelectStationRef.current = onSelectStation;
 
   const [showBusNetwork, setShowBusNetwork] = useState(false);
   const [liveCount, setLiveCount] = useState<number>(0);
@@ -276,13 +282,13 @@ export function BusMap({
           const stId = feat?.properties?.id;
           const isOpen = Number(feat?.properties?.open) === 1;
           if (stId && isOpen) {
-            onSelectStation(String(stId));
+            onSelectStationRef.current(String(stId));
           }
         });
 
         map.on("click", (e) => {
           if (!pickModeRef.current) return;
-          onMapPick({
+          onMapPickRef.current({
             lat: Number(e.lngLat.lat.toFixed(6)),
             lng: Number(e.lngLat.lng.toFixed(6)),
           });

@@ -188,6 +188,13 @@ export default function DriverPage() {
                 pool.estFare / Math.max(0.2, pool.routeKm)
               ).toFixed(1);
               const alreadyAccepted = Boolean(pool.driverId);
+              const toStation = pool.direction === "to_station";
+              const stationName =
+                getStationById(pool.stationId)?.name || station?.name || "Station";
+              // Source → destination for the whole trip, in stop order.
+              const routeStops = toStation
+                ? [...ordered.map((m) => m.destinationName), `${stationName} Metro`]
+                : [`${stationName} Metro`, ...ordered.map((m) => m.destinationName)];
 
               return (
                 <div
@@ -210,15 +217,24 @@ export default function DriverPage() {
                     </div>
                   </div>
 
-                  <ol className="mt-3 space-y-1.5 text-sm">
+                  <div className="mt-3 rounded-lg border border-neutral-200 px-3 py-2 text-xs text-neutral-700">
+                    <span className="mr-1.5 rounded bg-neutral-950 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-acid">
+                      {toStation ? "To metro" : "From metro"}
+                    </span>
+                    {routeStops.join(" → ")}
+                  </div>
+
+                  <ol className="mt-2 space-y-1.5 text-sm">
                     {ordered.map((m) => (
                       <li
                         key={m.requestId}
                         className="flex items-center justify-between rounded-lg bg-neutral-50 px-3 py-2"
                       >
                         <span>
-                          <strong className="mr-1.5">{m.dropOrder}.</strong>
-                          {m.firstName} → {m.destinationName}
+                          <strong className="mr-1.5">
+                            {toStation ? "Pickup" : "Drop"} {m.dropOrder} ·
+                          </strong>
+                          {m.firstName} — {m.destinationName}
                         </span>
                         <span className="text-xs font-medium text-neutral-600">
                           ₹{m.share}
