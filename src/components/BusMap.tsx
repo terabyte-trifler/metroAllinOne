@@ -50,6 +50,11 @@ export function BusMap({
 }: BusMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  // True once the "load" handler has added every source/layer. Effects key off this
+  // instead of map.isStyleLoaded(), which is also false while any source is busy
+  // (and map.once("load") never fires a second time).
+  const [mapReady, setMapReady] = useState(false);
+  const mapReadyRef = useRef(false);
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
 
@@ -282,12 +287,16 @@ export function BusMap({
             lng: Number(e.lngLat.lng.toFixed(6)),
           });
         });
+
+        mapReadyRef.current = true;
+        setMapReady(true);
       });
     });
 
     return () => {
       disposed = true;
       if (cleanupAttr) cleanupAttr();
+      mapReadyRef.current = false;
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -297,13 +306,9 @@ export function BusMap({
   // Load static PMPML routes & stops when toggled on
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || !mapReady) return;
 
     const updateBusLayers = async () => {
-      if (!map.isStyleLoaded()) {
-        map.once("load", () => void updateBusLayers());
-        return;
-      }
       const rSrc = map.getSource("pmpml-routes") as
         | maplibregl.GeoJSONSource
         | undefined;
@@ -331,7 +336,7 @@ export function BusMap({
     };
 
     void updateBusLayers();
-  }, [showBusNetwork]);
+  }, [showBusNetwork, mapReady]);
 
   // Poll live buses every 15 s (FR-J8)
   useEffect(() => {
@@ -349,7 +354,7 @@ export function BusMap({
         setLiveCount(data.count || 0);
 
         const map = mapRef.current;
-        if (!map || !map.isStyleLoaded()) return;
+        if (!map || !mapReadyRef.current) return;
         const src = map.getSource("live-buses") as
           | maplibregl.GeoJSONSource
           | undefined;
@@ -381,11 +386,7 @@ export function BusMap({
 
     const updateCatchment = () => {
       const map = mapRef.current;
-      if (!map) return;
-      if (!map.isStyleLoaded()) {
-        map.once("load", updateCatchment);
-        return;
-      }
+      if (!map || !mapReadyRef.current) return;
       const src = map.getSource("station-catchment") as
         | maplibregl.GeoJSONSource
         | undefined;
@@ -429,18 +430,14 @@ export function BusMap({
     return () => {
       active = false;
     };
-  }, [selectedStation, activeItinerary]);
+  }, [selectedStation, activeItinerary, mapReady]);
 
   // Draw active Journey Itinerary legs & traffic alerts (FR-J5 & FR-J6)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || !mapReady) return;
 
     const drawPlan = () => {
-      if (!map.isStyleLoaded()) {
-        map.once("load", drawPlan);
-        return;
-      }
       const legSrc = map.getSource("plan-legs") as
         | maplibregl.GeoJSONSource
         | undefined;
@@ -490,12 +487,17 @@ export function BusMap({
       alertSrc.setData({ type: "FeatureCollection", features: alertFeatures });
 
       if (!bounds.isEmpty()) {
-        map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 550 });
+        // Top/right padding clears the overlay pills and zoom control.
+        map.fitBounds(bounds, {
+          padding: { top: 72, right: 60, bottom: 40, left: 40 },
+          maxZoom: 15,
+          duration: 550,
+        });
       }
     };
 
     drawPlan();
-  }, [activeItinerary]);
+  }, [activeItinerary, mapReady]);
 
   return (
     <div className="space-y-3">
