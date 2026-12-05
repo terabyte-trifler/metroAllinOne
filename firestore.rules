@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { return request.auth != null; }
+    function isOperator() { return isSignedIn() && request.auth.token.operator == true; }
+    match /{document=**} { allow write: if false; }
+    match /stations/{id} { allow read: if isSignedIn(); }
+    match /users/{uid} { allow read: if isSignedIn() && (request.auth.uid == uid || isOperator()); }
+    match /drivers/{id} { allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isOperator()); }
+    // resource == null: a deleted doc (e.g. demo reset) reads as "not found" instead of failing the listener
+    match /tripRequests/{id} { allow read: if isSignedIn() && (resource == null || resource.data.riderId == request.auth.uid || isOperator()); }
+    match /pools/{id} { allow read: if isSignedIn() && (resource == null || request.auth.uid in resource.data.riderIds || resource.data.driverId == request.auth.uid || isOperator()); }
+    match /decisions/{id} { allow read: if isOperator(); }
+    match /parkingSpaces/{id} { allow read: if isSignedIn() && (resource.data.published == true || resource.data.ownerId == request.auth.uid || isOperator()); }
+    match /parkingBookings/{id} { allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isOperator()); }
+    match /crowdSnapshots/{id} { allow read: if isOperator(); }
+    match /safetyIncidents/{id} { allow read: if isOperator(); }
+    match /safetyTasks/{id} { allow read: if isOperator(); }
+    match /safetyActions/{id} { allow read: if isOperator(); }
+    match /aiCalls/{id} { allow read: if isOperator(); }
+    match /locks/{id} { allow read: if false; }
+  }
+}

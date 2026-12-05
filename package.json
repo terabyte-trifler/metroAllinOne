@@ -1,0 +1,39 @@
+{
+  "name": "lastmile-pune",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "postbuild": "node -e \"const fs=require('fs');fs.cpSync('.next/static','.next/standalone/.next/static',{recursive:true});fs.cpSync('public','.next/standalone/public',{recursive:true});\"",
+    "start": "PORT=8080 HOSTNAME=0.0.0.0 node .next/standalone/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/__tests__/*.test.ts",
+    "data:bus": "tsx scripts/build-bus-data.ts",
+    "data:places": "tsx scripts/build-places.ts",
+    "data:walk": "tsx scripts/build-walk-graph.ts",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "firebase": "^11.6.0",
+    "firebase-admin": "^13.2.0",
+    "geofire-common": "^6.0.0",
+    "lucide-react": "^0.487.0",
+    "maplibre-gl": "^5.24.1",
+    "next": "^15.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.4.21",
+    "fflate": "^0.8.3",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

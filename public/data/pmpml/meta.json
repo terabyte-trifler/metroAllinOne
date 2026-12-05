@@ -1,0 +1,13 @@
+{
+  "builtAt": "2026-12-05T07:14:51.947Z",
+  "feedStartDate": "20261114",
+  "feedEndDate": "20270513",
+  "publisher": "BLRTransit",
+  "source": "https://raw.githubusercontent.com/croyla/pmpml-gtfs/main/pmpml_gtfs.zip",
+  "licence": "Bus data: PMPML GTFS via croyla/pmpml-gtfs (MIT-0), published by BLRTransit.",
+  "counts": {
+    "routes": 689,
+    "stops": 7011,
+    "stations": 61
+  }
+}

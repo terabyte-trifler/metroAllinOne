@@ -1,0 +1,49 @@
+/* @import must come before every other rule, including the Tailwind directives. */
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --accent: #fffb00;
+  --purple-line: #7b2d8e;
+  --aqua-line: #00a3b4;
+  --pink-line: #e4007c;
+  --walk-mode: #6b7280;
+  --bus-mode: #e11d48;
+  --auto-mode: #d4a106;
+  --chart-primary: #2a78d6;
+  --chart-soft: #a9c8ee;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: "PP Neue Montreal", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+.tracking-brand {
+  font-weight: 500;
+  letter-spacing: 0.025em;
+}
+
+.squircle {
+  border-radius: 20px;
+}
+
+.frosted-dock {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}

@@ -1,0 +1,12 @@
+{
+  "graphsBuiltAt": "2026-12-05T06:46:08.160Z",
+  "bbox": "18.40,73.68,18.74,74.05",
+  "walkNodes": 384394,
+  "walkEdges": 409554,
+  "driveNodes": 344195,
+  "driveEdges": 366877,
+  "source": "OpenStreetMap via Overpass API",
+  "licence": "Map data © OpenStreetMap contributors (ODbL)",
+  "placesBuiltAt": "2026-12-05T06:53:28.317Z",
+  "placesCount": 17813
+}
