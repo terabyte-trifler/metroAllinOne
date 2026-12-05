@@ -227,7 +227,7 @@ firebase deploy --only firestore
 npm run dev
 ```
 
-Open 👉 **http://localhost:3000**. The operator screens (`/control`, `/safety`, `/gate`) ask for `OPS_PASSCODE`.
+Open 👉 **https://lastmile-pune-899797858207.asia-south1.run.app/**. The operator screens (`/control`, `/safety`, `/gate`) ask for `OPS_PASSCODE`.
 
 ### 3. Tests & Type Check
 
