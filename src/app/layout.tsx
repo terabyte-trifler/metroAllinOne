@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LastMile.Pune — Smart Last-Mile Mobility & Station Safety for Pune Metro",
+  title: "Metro All in One — Smart Last-Mile Mobility & Station Safety for Pune Metro",
   description:
     "Door-to-door Pune Metro journey planner, live PMPML buses, fair shared auto pooling, 500 m peer parking, Station Control, platform safety & exit-gate counter.",
 };

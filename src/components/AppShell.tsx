@@ -105,7 +105,7 @@ export function AppShell({
               className="inline-flex items-center gap-2 text-lg font-medium tracking-brand text-neutral-950"
             >
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-neutral-950 bg-acid text-xs font-bold">
-                LM
+                MA
               </span>
               <span>{t(locale, "brand")}</span>
             </Link>

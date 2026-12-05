@@ -2,7 +2,7 @@ import type { Language, UiLocale } from "./types";
 
 export const STRINGS = {
   en: {
-    brand: "LastMile.Pune",
+    brand: "Metro All in One",
     tagline: "Pool an auto or park within 500 m of any Pune Metro station.",
     selectStation: "Select Metro station",
     poolAuto: "Pool an auto",
@@ -37,7 +37,7 @@ export const STRINGS = {
     snapMeter: "Snap meter to split fare",
   },
   hi: {
-    brand: "LastMile.Pune",
+    brand: "Metro All in One",
     tagline: "पुणे मेट्रो स्टेशन के 500 मी के भीतर ऑटो पूल करें या पार्क करें।",
     selectStation: "मेट्रो स्टेशन चुनें",
     poolAuto: "ऑटो पूल करें",
@@ -72,7 +72,7 @@ export const STRINGS = {
     snapMeter: "किराया बांटने के लिए मीटर की फोटो लें",
   },
   mr: {
-    brand: "LastMile.Pune",
+    brand: "Metro All in One",
     tagline: "कोणत्याही पुणे मेट्रो स्टेशनच्या 500 मी परिसरात ऑटो पूल करा किंवा पार्क करा.",
     selectStation: "मेट्रो स्टेशन निवडा",
     poolAuto: "ऑटो पूल करा",
