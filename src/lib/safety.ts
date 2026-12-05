@@ -2,6 +2,7 @@ import { getAdminDb } from "./firebase-admin";
 import { istYyyymmdd } from "./geo";
 
 export type HazardType =
+  | "person_in_gap"
   | "person_on_track"
   | "edge_breach_train"
   | "edge_breach"
@@ -27,6 +28,8 @@ export interface SafetyObservation {
   trainConfidence: number; // 0..1
   /** Missing while a train is present → treated as "approaching" (safer). */
   trainState?: TrainState;
+  /** People who have slipped into the gap between the train and the platform edge. */
+  inGap?: number;
   objectOnTrack: boolean;
   fall: boolean;
   overcrowded: boolean;
@@ -114,6 +117,7 @@ interface StationSafetyMemory {
   lastTrainConfidence: number;
   trainForcedUntil: number;
   streaks: {
+    person_in_gap: number;
     person_on_track: number;
     edge_family: number;
     object_on_track: number;
@@ -128,6 +132,15 @@ export const HAZARD_SPECS: Record<
   HazardType,
   { title: string; severity: HazardSeverity; tasks: string[] }
 > = {
+  person_in_gap: {
+    title: "Person in the platform–train gap",
+    severity: "critical",
+    tasks: [
+      "Tell the station controller to hold the train: it must not depart",
+      "Send the nearest staff to that door with the emergency kit",
+      "PA announcement: stand clear of the doors",
+    ],
+  },
   person_on_track: {
     title: "Person on the track",
     severity: "critical",
@@ -196,6 +209,7 @@ function defaultMemory(now = Date.now()): StationSafetyMemory {
     lastTrainConfidence: 0,
     trainForcedUntil: 0,
     streaks: {
+      person_in_gap: 0,
       person_on_track: 0,
       edge_family: 0,
       object_on_track: 0,
@@ -280,6 +294,9 @@ export function evaluateFrameHazards(
   const trainMoving = trainState === "approaching" || trainState === "departing";
 
   const hazards: HazardType[] = [];
+  // Someone in the gap between the train and the platform is critical in every
+  // state, above all with a stopped train that could start moving.
+  if ((obs.inGap ?? 0) > 0) hazards.push("person_in_gap");
   // A stopped train occupies the track and its doors are open: people at the edge
   // or read as "on track" are boarding, not in danger.
   if (obs.onTrack > 0 && !trainStopped) hazards.push("person_on_track");
@@ -329,6 +346,7 @@ function buildConditionsList(
         : "";
     conds.push(`${obs.onTrack} on track bed${tIds}`);
   }
+  if ((obs.inGap ?? 0) > 0) conds.push(`${obs.inGap} in the platform–train gap`);
   conds.push(`Train: ${trainStateLabel}`);
   if (obs.objectOnTrack) conds.push("Object detected on track");
   if (obs.fall) conds.push("Person fallen on platform");
@@ -414,11 +432,13 @@ export async function processSafetyObservation(params: {
   // Streaks count raw presence (even while boarding is suppressed), so a person
   // still past the line when the train starts moving confirms at once.
   const hasTrack = obs.onTrack > 0;
+  const hasGap = (obs.inGap ?? 0) > 0;
   const hasEdge = obs.beyondLine > 0;
   const hasObj = evalRes.hazards.includes("object_on_track");
   const hasFall = evalRes.hazards.includes("fall");
   const hasCrowd = evalRes.hazards.includes("overcrowding");
 
+  mem.streaks.person_in_gap = hasGap ? (mem.streaks.person_in_gap ?? 0) + 1 : 0;
   mem.streaks.person_on_track = hasTrack ? mem.streaks.person_on_track + 1 : 0;
   mem.streaks.edge_family = hasEdge ? mem.streaks.edge_family + 1 : 0;
   mem.streaks.object_on_track = hasObj ? mem.streaks.object_on_track + 1 : 0;

@@ -60,6 +60,7 @@ export async function POST(req: Request) {
       peopleCount: Math.max(0, Math.round(Number(o.peopleCount ?? 0))),
       beyondLine: Math.max(0, Math.round(Number(o.beyondLine ?? 0))),
       onTrack: Math.max(0, Math.round(Number(o.onTrack ?? 0))),
+      inGap: Math.max(0, Math.round(Number(o.inGap ?? 0))),
       trainPresent: Boolean(o.trainPresent),
       trainConfidence: Number(o.trainConfidence ?? (o.trainPresent ? 1 : 0)),
       ...(TRAIN_STATES.includes(o.trainState as TrainState)
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
       peopleCount: Math.max(0, aiReading.people_count),
       beyondLine: Math.max(0, aiReading.beyond_line),
       onTrack: Math.max(0, aiReading.on_track),
+      inGap: Math.max(0, Number(aiReading.in_gap || 0)),
       trainPresent: Boolean(aiReading.train_present),
       trainConfidence: Number(aiReading.train_confidence || 0),
       trainState: TRAIN_STATES.includes(aiReading.train_state)

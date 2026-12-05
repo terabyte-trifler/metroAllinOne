@@ -114,3 +114,21 @@ test("a low-confidence 'stopped' train is ignored: edge crossing stays a breach"
   assert.equal(r.trainState, "none");
   assert.deepEqual(r.hazards, ["edge_breach"]);
 });
+
+// Person slipped into the platform–train gap: critical in every train state.
+for (const train of ["none", "approaching", "stopped", "departing"] as const) {
+  test(`gap: person in the platform–train gap with train ${train} → critical`, () => {
+    const r = evaluateFrameHazards(makeObs({ ...TRAIN[train], inGap: 1 }));
+    assert.ok(r.hazards.includes("person_in_gap"));
+    assert.equal(r.risk, "critical");
+  });
+}
+
+test("stopped train: a doorway 'on track' misread is ignored but a real gap fall is critical", () => {
+  const misread = evaluateFrameHazards(makeObs({ ...TRAIN.stopped, onTrack: 1, beyondLine: 3 }));
+  assert.equal(misread.risk, "clear");
+  assert.equal(misread.boarding, true);
+  const gap = evaluateFrameHazards(makeObs({ ...TRAIN.stopped, beyondLine: 3, inGap: 1 }));
+  assert.deepEqual(gap.hazards, ["person_in_gap"]);
+  assert.equal(gap.risk, "critical");
+});

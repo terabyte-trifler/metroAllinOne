@@ -1192,6 +1192,7 @@ const PLATFORM_FRAME_SCHEMA: Schema = {
     people_count: { type: Type.INTEGER },
     beyond_line: { type: Type.INTEGER },
     on_track: { type: Type.INTEGER },
+    in_gap: { type: Type.INTEGER },
     train_present: { type: Type.BOOLEAN },
     train_confidence: { type: Type.NUMBER },
     train_state: {
@@ -1207,6 +1208,7 @@ const PLATFORM_FRAME_SCHEMA: Schema = {
     "people_count",
     "beyond_line",
     "on_track",
+    "in_gap",
     "train_present",
     "train_confidence",
     "train_state",
@@ -1221,6 +1223,7 @@ export interface PlatformFrameReading {
   people_count: number;
   beyond_line: number;
   on_track: number;
+  in_gap: number;
   train_present: boolean;
   train_confidence: number;
   train_state: "none" | "approaching" | "stopped" | "departing";
@@ -1240,6 +1243,7 @@ Count what you can actually see:
 - people_count: people on the platform.
 - beyond_line: people standing between the yellow safety (tactile) line and the platform edge, or leaning over the edge. If no yellow line is visible, count people within about one step of the edge.
 - on_track: people on the track bed below the platform.
+- in_gap: people who have slipped or fallen into the gap between a train and the platform edge (only part of the body visible, below platform level next to the train). People standing in a doorway or stepping into the train are NOT in the gap.
 - train_present: a train is at or entering the platform; train_confidence 0-1.
 - train_state: "none" if no train; "stopped" if a train is standing still at the platform (typically doors open, people boarding or alighting); "approaching" if it is entering or moving towards the platform; "departing" if it is pulling away. If you cannot tell whether it is moving, use "approaching".
 - object_on_track: a bag, bottle or other object lying on the track.

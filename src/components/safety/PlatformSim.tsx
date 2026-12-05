@@ -25,6 +25,7 @@ export function PlatformSim({
 
   const [crossLine, setCrossLine] = useState(false);
   const [onTrack, setOnTrack] = useState(false);
+  const [inGap, setInGap] = useState(false);
   const [bagOnTrack, setBagOnTrack] = useState(false);
   const [fallen, setFallen] = useState(false);
   const [crowdSurge, setCrowdSurge] = useState(false);
@@ -35,6 +36,7 @@ export function PlatformSim({
   const stateRef = useRef({
     crossLine,
     onTrack,
+    inGap,
     bagOnTrack,
     fallen,
     crowdSurge,
@@ -44,6 +46,7 @@ export function PlatformSim({
   stateRef.current = {
     crossLine,
     onTrack,
+    inGap,
     bagOnTrack,
     fallen,
     crowdSurge,
@@ -152,6 +155,17 @@ export function PlatformSim({
           ctx.fillText("T1", w * 0.35 - 6, 52);
         }
 
+        // Person slipped into the platform–train gap (G1)
+        if (st.inGap) {
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath();
+          ctx.arc(w * 0.62, h * 0.33, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 9px sans-serif";
+          ctx.fillText("G1", w * 0.62 - 6, h * 0.33 + 3);
+        }
+
         // Concrete platform (bottom 64%)
         ctx.fillStyle = "#f3f4f6";
         ctx.fillRect(0, h * 0.36, w, h * 0.64);
@@ -231,6 +245,7 @@ export function PlatformSim({
 
         const descParts: string[] = [];
         if (st.onTrack) descParts.push("Person T1 on the track bed");
+        if (st.inGap) descParts.push("Person G1 slipped into the platform–train gap");
         if (st.crossLine) descParts.push("Person P1 past the yellow safety line");
         if (st.trainMode === "stopped") descParts.push("Metro train stopped at platform, doors open");
         if (st.trainMode === "arriving") descParts.push("Metro train entering the platform");
@@ -242,6 +257,7 @@ export function PlatformSim({
           peopleCount,
           beyondLine: st.crossLine ? 1 : 0,
           onTrack: st.onTrack ? 1 : 0,
+          inGap: st.inGap ? 1 : 0,
           trainPresent: st.trainHere,
           trainConfidence: st.trainHere ? 0.98 : 0,
           trainState:
@@ -399,6 +415,17 @@ export function PlatformSim({
             </button>
             <button
               type="button"
+              onClick={() => setInGap((v) => !v)}
+              className={`min-h-[36px] rounded-xl border px-3 text-xs font-medium ${
+                inGap
+                  ? "border-red-700 bg-red-100 text-red-950"
+                  : "border-neutral-300 bg-white"
+              }`}
+            >
+              Person in gap (G1)
+            </button>
+            <button
+              type="button"
               onClick={() => setBagOnTrack((v) => !v)}
               className={`min-h-[36px] rounded-xl border px-3 text-xs font-medium ${
                 bagOnTrack
@@ -435,6 +462,7 @@ export function PlatformSim({
               onClick={() => {
                 setCrossLine(false);
                 setOnTrack(false);
+                setInGap(false);
                 setBagOnTrack(false);
                 setFallen(false);
                 setCrowdSurge(false);
