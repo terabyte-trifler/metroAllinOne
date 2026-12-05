@@ -14,6 +14,7 @@ import { istHm } from "@/lib/geo";
 import type { PlaceHit } from "@/lib/places";
 import type { JourneyPlanOutput, PlanItinerary } from "@/lib/planner";
 import type { LatLng } from "@/lib/types";
+import { setVisibleInterval } from "@/lib/visible-interval";
 
 interface SelectedPlace extends LatLng {
   name: string;
@@ -145,12 +146,12 @@ export function JourneyPanel({
 
   // Re-run every 60 s while tab is visible (§10.2)
   useEffect(() => {
-    const timer = setInterval(() => {
+    const stop = setVisibleInterval(() => {
       if (document.visibilityState === "visible") {
         void runPlan();
       }
     }, 60_000);
-    return () => clearInterval(timer);
+    return stop;
   }, [runPlan]);
 
   const handleUseMyLocation = () => {

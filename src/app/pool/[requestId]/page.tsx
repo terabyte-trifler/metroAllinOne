@@ -15,7 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { PoolMap } from "@/components/PoolMap";
+import { PoolMap } from "@/components/LazyMaps";
 import { SignedPhoto } from "@/components/SignedPhoto";
 import { SimulatedBadge } from "@/components/SimulatedBadge";
 import { useUiLocale } from "@/lib/client-session";
@@ -23,13 +23,14 @@ import { soloFare } from "@/lib/fare";
 import {
   authedFetch,
   ensureSignedIn,
-  getClientDb,
   isFirebaseClientConfigured,
 } from "@/lib/firebase-client";
+import { getClientDb } from "@/lib/firebase-db";
 import { t } from "@/lib/i18n";
 import { playSpokenConfirmation, uploadPhoto } from "@/lib/media";
 import { getStationById } from "@/lib/metro-stations";
 import type { Pool, TripRequest } from "@/lib/types";
+import { setVisibleInterval } from "@/lib/visible-interval";
 
 export default function PoolStatusPage({
   params,
@@ -110,13 +111,13 @@ export default function PoolStatusPage({
         .catch(() => {});
     }
 
-    const pollTimer = setInterval(() => {
+    const stopPoll = setVisibleInterval(() => {
       void fetchStatusFallback();
     }, 5_000);
 
     return () => {
       active = false;
-      clearInterval(pollTimer);
+      stopPoll();
       if (unsubTrip) unsubTrip();
     };
   }, [requestId, fetchStatusFallback]);
@@ -162,13 +163,13 @@ export default function PoolStatusPage({
     if (trip.status === "cancelled" || trip.status === "solo" || pool?.status === "completed") {
       return;
     }
-    const tickTimer = setInterval(() => {
+    const stopTick = setVisibleInterval(() => {
       void authedFetch("/api/match/tick", {
         method: "POST",
         body: JSON.stringify({ station_id: trip.stationId }),
       });
     }, 30_000);
-    return () => clearInterval(tickTimer);
+    return stopTick;
   }, [trip?.stationId, trip?.status, pool?.status]);
 
   const handleSolo = async () => {

@@ -6,6 +6,7 @@ import { SimulatedBadge } from "@/components/SimulatedBadge";
 import { authedFetch } from "@/lib/firebase-client";
 import { playSpokenConfirmation } from "@/lib/media";
 import type { DemandLevel, Language } from "@/lib/types";
+import { setVisibleInterval } from "@/lib/visible-interval";
 
 export interface DriverAlertItem {
   id: string;
@@ -50,8 +51,8 @@ export function DriverDemandAlerts({
 
   useEffect(() => {
     void fetchAlerts();
-    const timer = setInterval(() => void fetchAlerts(), 15_000); // Polled every 15 s per FR-DR3
-    return () => clearInterval(timer);
+    const stop = setVisibleInterval(() => void fetchAlerts(), 15_000); // Polled every 15 s per FR-DR3
+    return stop;
   }, [fetchAlerts]);
 
   if (alerts.length === 0) return null;

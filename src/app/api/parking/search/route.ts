@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { jsonResponse } from "@/lib/http";
 import { apiError, isErrorResponse, requireAuth } from "@/lib/auth";
 import { DEFAULT_STATION_ID } from "@/lib/config";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -54,6 +55,8 @@ export async function POST(req: Request) {
     to_time?: unknown;
     needs_covered?: unknown;
     language?: unknown;
+    /** true → return ranked results at once; client fetches the Gemini pick from /api/parking/recommend */
+    defer_recommendation?: unknown;
   } = {};
 
   try {
@@ -169,9 +172,9 @@ export async function POST(req: Request) {
     now,
   });
 
-  const recommendation =
+  const recommendationInput =
     ranked.length > 0
-      ? await recommendParkingWithGemini({
+      ? ({
           request: rawText || undefined,
           stationName: station.name,
           vehicle,
@@ -192,10 +195,15 @@ export async function POST(req: Request) {
           })),
         })
       : null;
+  const deferRecommendation = body.defer_recommendation === true;
+  const recommendation =
+    recommendationInput && !deferRecommendation
+      ? await recommendParkingWithGemini(recommendationInput)
+      : null;
 
   const demand = computeStationDemand(spaces, now);
 
-  return NextResponse.json({
+  return jsonResponse(req, {
     station_id: station.id,
     station_name: station.name,
     vehicle,
@@ -205,6 +213,7 @@ export async function POST(req: Request) {
     language,
     results: ranked,
     recommendation,
+    ...(deferRecommendation ? { recommendation_input: recommendationInput } : {}),
     demand,
   });
 }

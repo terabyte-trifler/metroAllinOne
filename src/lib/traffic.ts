@@ -42,8 +42,20 @@ export function segmentSpeedFromFeed(
   toStop: string,
   planEpochSec: number
 ): { kmh: number; live: boolean } | null {
+  return segmentSpeedByKey(feed, `${fromStop}|${toStop}`, planEpochSec);
+}
+
+/**
+ * Same as segmentSpeedFromFeed with a precomputed "from|to" key, so the planner's
+ * Dijkstra inner loop does not build a string per relaxation.
+ */
+export function segmentSpeedByKey(
+  feed: SpeedsFeed | null,
+  key: string,
+  planEpochSec: number
+): { kmh: number; live: boolean } | null {
   if (!feed) return null;
-  const row = feed.s?.[`${fromStop}|${toStop}`];
+  const row = feed.s?.[key];
   if (!Array.isArray(row) || row.length < 2) return null;
 
   const nowKmh = Number(row[0] ?? -1);
@@ -127,6 +139,33 @@ function pointToSegmentMeters(p: LatLng, a: LatLng, b: LatLng): number {
  * Median measured speed of bus segments whose midpoint lies within 500 m of the straight auto path (needs >= 4),
  * divided by city day average, × 22 km/h, clamped 10–32 km/h; else cityNow / dayAvg × 22 km/h.
  */
+/** Per-feed cache of segment midpoints (typed arrays), rebuilt when the feed object changes. */
+const midpointCache = new WeakMap<
+  SpeedsFeed,
+  { stops: Map<string, LatLng>; keys: string[]; lat: Float64Array; lng: Float64Array }
+>();
+
+function segmentMidpointIndex(feed: SpeedsFeed, stopCoords: Map<string, LatLng>) {
+  const cached = midpointCache.get(feed);
+  if (cached && cached.stops === stopCoords) return cached;
+  const keys: string[] = [];
+  const lats: number[] = [];
+  const lngs: number[] = [];
+  for (const key of Object.keys(feed.s || {})) {
+    const sep = key.indexOf("|");
+    if (sep === -1) continue;
+    const s1 = stopCoords.get(key.slice(0, sep));
+    const s2 = stopCoords.get(key.slice(sep + 1));
+    if (!s1 || !s2) continue;
+    keys.push(key);
+    lats.push((s1.lat + s2.lat) / 2);
+    lngs.push((s1.lng + s2.lng) / 2);
+  }
+  const built = { stops: stopCoords, keys, lat: Float64Array.from(lats), lng: Float64Array.from(lngs) };
+  midpointCache.set(feed, built);
+  return built;
+}
+
 export function autoCorridorSpeedFromFeed(
   feed: SpeedsFeed | null,
   stopCoords: Map<string, LatLng>,
@@ -142,21 +181,23 @@ export function autoCorridorSpeedFromFeed(
   const speeds: number[] = [];
   let liveCount = 0;
 
-  for (const key of Object.keys(feed.s || {})) {
-    const sep = key.indexOf("|");
-    if (sep === -1) continue;
-    const s1 = stopCoords.get(key.slice(0, sep));
-    const s2 = stopCoords.get(key.slice(sep + 1));
-    if (!s1 || !s2) continue;
-
-    const mid = { lat: (s1.lat + s2.lat) / 2, lng: (s1.lng + s2.lng) / 2 };
+  const idx = segmentMidpointIndex(feed, stopCoords);
+  // Bounding-box prefilter (> 500 m margin) before the exact point-to-segment test.
+  const padLat = 520 / 110_574;
+  const padLng = 520 / (111_320 * Math.cos(18.55 * (Math.PI / 180)));
+  const minLat = Math.min(from.lat, to.lat) - padLat;
+  const maxLat = Math.max(from.lat, to.lat) + padLat;
+  const minLng = Math.min(from.lng, to.lng) - padLng;
+  const maxLng = Math.max(from.lng, to.lng) + padLng;
+  const mid = { lat: 0, lng: 0 };
+  for (let i = 0; i < idx.keys.length; i++) {
+    const la = idx.lat[i]!;
+    const ln = idx.lng[i]!;
+    if (la < minLat || la > maxLat || ln < minLng || ln > maxLng) continue;
+    mid.lat = la;
+    mid.lng = ln;
     if (pointToSegmentMeters(mid, from, to) <= 500) {
-      const seg = segmentSpeedFromFeed(
-        feed,
-        key.slice(0, sep),
-        key.slice(sep + 1),
-        planEpochSec
-      );
+      const seg = segmentSpeedByKey(feed, idx.keys[i]!, planEpochSec);
       if (seg) {
         speeds.push(seg.kmh);
         if (seg.live) liveCount += 1;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Camera, CheckCircle2, Loader2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { ParkingSpotPicker } from "@/components/ParkingSpotPicker";
+import { ParkingSpotPicker } from "@/components/LazyMaps";
 import { SignedPhoto } from "@/components/SignedPhoto";
 import { useStationId, useUiLocale } from "@/lib/client-session";
 import { CONFIG, PRICE_BANDS } from "@/lib/config";

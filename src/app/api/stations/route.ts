@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { jsonResponse } from "@/lib/http";
 import { isErrorResponse, requireAuth } from "@/lib/auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { OPEN_STATIONS, PRESET_DESTINATIONS } from "@/lib/metro-stations";
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
     }
   }
 
-  return NextResponse.json({
+  return jsonResponse(req, {
     stations: OPEN_STATIONS,
     presets: PRESET_DESTINATIONS,
     totals: {

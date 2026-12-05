@@ -124,8 +124,26 @@ export function istDateParts(epochMs: number = Date.now()): {
   };
 }
 
+const DAY_MS = 86_400_000;
+
+/** IST hour 0–23. Allocation-free: IST is a fixed UTC+05:30 with no DST. Hot path in the planner. */
+let hourCacheStart = 0;
+let hourCacheEnd = -1;
+let hourCacheValue = 0;
+
 export function istHour(epochMs: number = Date.now()): number {
-  return istDateParts(epochMs).hour;
+  // Planner calls this per node pop with clocks that rarely cross an hour boundary.
+  if (epochMs >= hourCacheStart && epochMs < hourCacheEnd) return hourCacheValue;
+  const msIntoDay = (((epochMs + IST_OFFSET_MS) % DAY_MS) + DAY_MS) % DAY_MS;
+  hourCacheValue = Math.floor(msIntoDay / 3_600_000);
+  hourCacheStart = epochMs - (msIntoDay % 3_600_000);
+  hourCacheEnd = hourCacheStart + 3_600_000;
+  return hourCacheValue;
+}
+
+/** IST minute of day 0–1439, allocation-free. */
+export function istMinuteOfDay(epochMs: number = Date.now()): number {
+  return Math.floor((((epochMs + IST_OFFSET_MS) % DAY_MS) + DAY_MS) % DAY_MS / 60_000);
 }
 
 export function istHm(epochMs: number = Date.now()): string {

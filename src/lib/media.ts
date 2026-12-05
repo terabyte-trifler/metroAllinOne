@@ -1,6 +1,5 @@
 "use client";
 
-import { ref, uploadBytes } from "firebase/storage";
 import { authedFetch, ensureSignedIn, getClientStorage } from "./firebase-client";
 import { getStoredSound } from "./client-session";
 import type { PhotoFolder } from "./storage";
@@ -193,8 +192,11 @@ export async function uploadPhoto(
   const { blob, dataUrl } = await resizeImageToJpeg(file, 1280, 0.85);
   const rand = Math.random().toString(36).slice(2, 8);
   const path = `${folder}/${user.uid}/${Date.now()}-${rand}.jpg`;
-  const storageRef = ref(getClientStorage(), path);
-  await uploadBytes(storageRef, blob, { contentType: "image/jpeg" });
+  const [{ ref, uploadBytes }, storage] = await Promise.all([
+    import("firebase/storage"),
+    getClientStorage(),
+  ]);
+  await uploadBytes(ref(storage, path), blob, { contentType: "image/jpeg" });
   return { path, dataUrl };
 }
 

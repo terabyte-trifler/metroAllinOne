@@ -44,6 +44,8 @@ export default function FindParkingPage() {
   const [results, setResults] = useState<RankedParkingResult[]>([]);
   const [startsAt, setStartsAt] = useState<number>(Date.now());
   const [endsAt, setEndsAt] = useState<number>(Date.now() + 4 * 3_600_000);
+  const [recLoading, setRecLoading] = useState(false);
+  const searchSeqRef = useRef(0);
   const [recommendation, setRecommendation] = useState<{
     space_id: string;
     reason: string;
@@ -71,6 +73,7 @@ export default function FindParkingPage() {
             to_time: toTime,
             needs_covered: needsCovered,
             language: localeToLanguage(locale),
+            defer_recommendation: true,
             ...(extra || { manual_form: true }),
           }),
         });
@@ -85,8 +88,25 @@ export default function FindParkingPage() {
         setResults(data.results || []);
         setStartsAt(data.starts_at);
         setEndsAt(data.ends_at);
-        setRecommendation(data.recommendation || null);
+        setRecommendation(null);
         setDemand(data.demand || null);
+        // Results are on screen; fetch the Gemini pick in the background.
+        if (data.recommendation_input) {
+          const searchId = ++searchSeqRef.current;
+          setRecLoading(true);
+          authedFetch("/api/parking/recommend", {
+            method: "POST",
+            body: JSON.stringify(data.recommendation_input),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (searchId === searchSeqRef.current) setRecommendation(d?.recommendation || null);
+            })
+            .catch(() => {})
+            .finally(() => {
+              if (searchId === searchSeqRef.current) setRecLoading(false);
+            });
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Search failed");
       } finally {
@@ -239,6 +259,11 @@ export default function FindParkingPage() {
         )}
 
         {/* Gemini Pick Card (FR-K9) */}
+        {recLoading && !recommendation && results.length > 0 && (
+          <div className="mt-6 animate-pulse rounded-3xl border-2 border-neutral-200 bg-neutral-50 p-5 text-sm text-neutral-500">
+            Gemini is picking the best option…
+          </div>
+        )}
         {recommendation && recSpace && (
           <div className="rounded-squircle border-2 border-neutral-950 bg-acid/30 p-5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-900">

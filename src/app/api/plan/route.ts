@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { jsonResponse } from "@/lib/http";
 import { apiError } from "@/lib/auth";
 import { isWithinServiceArea } from "@/lib/geo";
 import { planJourney } from "@/lib/planner";
@@ -76,7 +77,7 @@ export async function POST(req: Request) {
     atEpochSec: clampPlanAt(body.at),
   });
 
-  return NextResponse.json(plan);
+  return jsonResponse(req, plan);
 }
 
 export async function GET(req: Request) {
@@ -122,5 +123,5 @@ export async function GET(req: Request) {
     atEpochSec: clampPlanAt(searchParams.get("at")),
   });
 
-  return NextResponse.json(plan);
+  return jsonResponse(req, plan);
 }

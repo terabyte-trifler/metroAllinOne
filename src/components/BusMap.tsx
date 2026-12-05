@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import { Bus, Layers } from "lucide-react";
 import { attachMapAttribution, resolveBaseMapStyle } from "@/lib/base-map";
-import type { LiveBusVehicle, StationArrival } from "@/lib/buses";
+import type { StationArrival } from "@/lib/buses";
 import { destinationPoint } from "@/lib/geo";
 import {
   ALL_STATIONS,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/metro-stations";
 import type { PlanItinerary } from "@/lib/planner";
 import type { LatLng, MetroLine } from "@/lib/types";
+import { setVisibleInterval } from "@/lib/visible-interval";
 
 interface BusMapProps {
   selectedStationId: string;
@@ -338,11 +339,11 @@ export function BusMap({
 
     const loadLive = async () => {
       try {
-        const res = await fetch("/api/buses/live");
+        const res = await fetch("/api/buses/live?view=map");
         if (!res.ok) return;
         const data = (await res.json()) as {
           count?: number;
-          vehicles?: LiveBusVehicle[];
+          v?: Array<[string, string, string, number, number]>;
         };
         if (!active) return;
         setLiveCount(data.count || 0);
@@ -354,14 +355,10 @@ export function BusMap({
           | undefined;
         if (!src) return;
 
-        const features: GeoJSON.Feature[] = (data.vehicles || []).map((v) => ({
+        const features: GeoJSON.Feature[] = (data.v || []).map(([reg, sn, to, lat, lng]) => ({
           type: "Feature",
-          properties: {
-            reg: v.reg,
-            sn: v.routeShortName,
-            to: v.towards,
-          },
-          geometry: { type: "Point", coordinates: [v.lng, v.lat] },
+          properties: { reg, sn, to },
+          geometry: { type: "Point", coordinates: [lng, lat] },
         }));
         src.setData({ type: "FeatureCollection", features });
       } catch {
@@ -370,10 +367,10 @@ export function BusMap({
     };
 
     void loadLive();
-    const timer = setInterval(() => void loadLive(), 15_000);
+    const stopTimer = setVisibleInterval(() => void loadLive(), 15_000);
     return () => {
       active = false;
-      clearInterval(timer);
+      stopTimer();
     };
   }, []);
 

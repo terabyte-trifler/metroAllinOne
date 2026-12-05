@@ -5,7 +5,7 @@ import {
   getRouteStopsMap,
   type LiveBusSnapshot,
 } from "./buses";
-import { haversineKm, haversineM, istDateParts, istHour, PUNE_KX, PUNE_KY } from "./geo";
+import { haversineKm, haversineM, istHour, istMinuteOfDay, PUNE_KX, PUNE_KY } from "./geo";
 import {
   LINE_COLORS,
   LINE_SEQUENCE,
@@ -19,7 +19,7 @@ import {
   citySpeedFromFeed,
   getActiveTrafficIncidents,
   getSpeedsFeed,
-  segmentSpeedFromFeed,
+  segmentSpeedByKey,
   type SpeedsFeed,
   type TrafficIncidentAlert,
 } from "./traffic";
@@ -121,6 +121,8 @@ interface TransitLine {
   metroLine?: MetroLine;
   nodeIndices: number[];
   segMeters: number[];
+  /** Precomputed speeds-feed keys "fromStop|toStop" per segment (bus lines only). */
+  segKeys?: string[];
   baseHeadwayMin: number;
   firstDepMinOfDay: number;
   lastDepMinOfDay: number;
@@ -309,6 +311,7 @@ function getPlannerGraph(): PlannerGraph {
       towards: rInfo.to || nodes[seq[seq.length - 1]!]!.name,
       nodeIndices: seq,
       segMeters,
+      segKeys: seq.slice(1).map((n, i) => `${nodes[seq[i]!]!.rawId}|${nodes[n]!.rawId}`),
       baseHeadwayMin,
       firstDepMinOfDay: firstDep,
       lastDepMinOfDay: lastDep,
@@ -430,8 +433,7 @@ export function resetPlannerCache(): void {
 }
 
 function minOfDayIst(epochSec: number): number {
-  const parts = istDateParts(epochSec * 1000);
-  return parts.hour * 60 + parts.minute;
+  return istMinuteOfDay(epochSec * 1000);
 }
 
 function assumedBusKmh(epochSec: number): number {
@@ -764,10 +766,9 @@ function runVariantDijkstra(params: {
           if (liveAlight && liveAlight > curClock) {
             curClock = liveAlight;
           } else {
-            const segSpd = segmentSpeedFromFeed(
+            const segSpd = segmentSpeedByKey(
               speedsFeed,
-              prevN.rawId,
-              curN.rawId,
+              line.segKeys?.[p - 1] ?? `${prevN.rawId}|${curN.rawId}`,
               curClock
             );
             const kmh = segSpd ? segSpd.kmh : assumedBusKmh(curClock);

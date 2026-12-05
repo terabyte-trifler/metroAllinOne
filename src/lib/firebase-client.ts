@@ -9,29 +9,21 @@ import {
   type Auth,
   type User,
 } from "firebase/auth";
-import {
-  connectFirestoreEmulator,
-  getFirestore,
-  type Firestore,
-} from "firebase/firestore";
-import {
-  connectStorageEmulator,
-  getStorage,
-  type FirebaseStorage,
-} from "firebase/storage";
+// Firestore lives in ./firebase-db and Storage is imported on demand (getClientStorage),
+// so pages that only need anonymous auth don't ship those SDKs.
 
 let clientApp: FirebaseApp | null = null;
 let emulatorsConnected = false;
 let signInPromise: Promise<User> | null = null;
 
 function getFirebaseConfig() {
-  const useEmulators = process.env.NEXT_PUBLIC_USE_EMULATORS === "true";
+  const emulatorsEnabled = process.env.NEXT_PUBLIC_USE_EMULATORS === "true";
   const projectId =
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "lastmile-pune-f5ie0";
   return {
     apiKey:
       process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-      (useEmulators ? "demo-emulator-api-key" : ""),
+      (emulatorsEnabled ? "demo-emulator-api-key" : ""),
     authDomain:
       process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
       `${projectId}.firebaseapp.com`,
@@ -41,7 +33,7 @@ function getFirebaseConfig() {
       `${projectId}.firebasestorage.app`,
     appId:
       process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
-      (useEmulators ? "1:000000000000:web:demo" : ""),
+      (emulatorsEnabled ? "1:000000000000:web:demo" : ""),
   };
 }
 
@@ -66,14 +58,9 @@ export function getClientApp(): FirebaseApp {
   ) {
     emulatorsConnected = true;
     try {
-      const auth = getAuth(clientApp);
-      const db = getFirestore(clientApp);
-      const storage = getStorage(clientApp);
-      connectAuthEmulator(auth, "http://127.0.0.1:9099", {
+      connectAuthEmulator(getAuth(clientApp), "http://127.0.0.1:9099", {
         disableWarnings: true,
       });
-      connectFirestoreEmulator(db, "127.0.0.1", 8080);
-      connectStorageEmulator(storage, "127.0.0.1", 9199);
     } catch {
       // Already connected
     }
@@ -86,12 +73,22 @@ export function getClientAuth(): Auth {
   return getAuth(getClientApp());
 }
 
-export function getClientDb(): Firestore {
-  return getFirestore(getClientApp());
+export function emulatorsEnabled(): boolean {
+  return typeof window !== "undefined" && process.env.NEXT_PUBLIC_USE_EMULATORS === "true";
 }
 
-export function getClientStorage(): FirebaseStorage {
-  return getStorage(getClientApp());
+/** Firebase Storage, loaded only when a photo is uploaded. */
+export async function getClientStorage() {
+  const { getStorage, connectStorageEmulator } = await import("firebase/storage");
+  const storage = getStorage(getClientApp());
+  if (emulatorsEnabled()) {
+    try {
+      connectStorageEmulator(storage, "127.0.0.1", 9199);
+    } catch {
+      // Already connected
+    }
+  }
+  return storage;
 }
 
 export async function ensureSignedIn(): Promise<User> {

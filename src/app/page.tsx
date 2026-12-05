@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Loader2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { BusMap } from "@/components/BusMap";
+import { BusMap } from "@/components/LazyMaps";
 import { JourneyPanel } from "@/components/JourneyPanel";
 import { NetworkGraph } from "@/components/NetworkGraph";
 import { StageArtwork } from "@/components/StageArtwork";

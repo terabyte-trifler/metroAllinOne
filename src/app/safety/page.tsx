@@ -26,11 +26,11 @@ import { useStationId } from "@/lib/client-session";
 import {
   authedFetch,
   ensureSignedIn,
-  getClientDb,
   ensureOperator,
   hasOperatorClaim,
   isFirebaseClientConfigured,
 } from "@/lib/firebase-client";
+import { getClientDb } from "@/lib/firebase-db";
 import { istHms } from "@/lib/geo";
 import { getStationById } from "@/lib/metro-stations";
 import type {

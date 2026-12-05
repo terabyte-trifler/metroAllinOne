@@ -11,6 +11,7 @@ import { t } from "@/lib/i18n";
 import { playSpokenConfirmation } from "@/lib/media";
 import { getStationById } from "@/lib/metro-stations";
 import type { Pool } from "@/lib/types";
+import { setVisibleInterval } from "@/lib/visible-interval";
 
 export default function DriverPage() {
   const [stationId, setStationId] = useStationId();
@@ -64,8 +65,8 @@ export default function DriverPage() {
   useEffect(() => {
     setLoading(true);
     void fetchPools();
-    const timer = setInterval(() => void fetchPools(), 5_000); // Polled every 5 s per FR-DR1
-    return () => clearInterval(timer);
+    const stop = setVisibleInterval(() => void fetchPools(), 5_000); // Polled every 5 s per FR-DR1
+    return stop;
   }, [fetchPools]);
 
   const handleAccept = async (poolId: string) => {

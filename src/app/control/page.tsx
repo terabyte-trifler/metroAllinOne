@@ -25,19 +25,20 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PoolExplainer } from "@/components/PoolExplainer";
-import { PoolMap } from "@/components/PoolMap";
+import { PoolMap } from "@/components/LazyMaps";
 import { SignedPhoto } from "@/components/SignedPhoto";
 import { SimulatedBadge } from "@/components/SimulatedBadge";
 import { useStationId } from "@/lib/client-session";
 import {
   authedFetch,
   ensureSignedIn,
-  getClientDb,
   ensureOperator,
   hasOperatorClaim,
   isFirebaseClientConfigured,
 } from "@/lib/firebase-client";
+import { getClientDb } from "@/lib/firebase-db";
 import { istHms } from "@/lib/geo";
+import { setVisibleInterval } from "@/lib/visible-interval";
 import { uploadPhoto } from "@/lib/media";
 import { getStationById } from "@/lib/metro-stations";
 import type {
@@ -149,8 +150,8 @@ export default function StationControlPage() {
   useEffect(() => {
     if (!isOp) return;
     void fetchSummary();
-    const timer = setInterval(() => void fetchSummary(), 10_000); // Every 10 s per FR-S2
-    return () => clearInterval(timer);
+    const stop = setVisibleInterval(() => void fetchSummary(), 10_000); // Every 10 s per FR-S2
+    return stop;
   }, [isOp, fetchSummary]);
 
   // Firestore live listeners with retry back-off (§8.7 & FR-S3)
