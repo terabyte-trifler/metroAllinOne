@@ -7,72 +7,15 @@ import {
   normalizeLanguage,
   parseTripWithGemini,
 } from "@/lib/gemini";
-import { bearingDeg, destinationPoint, haversineKm, istHm } from "@/lib/geo";
-import { runMatching } from "@/lib/matching-runner";
+import { haversineKm, istHm } from "@/lib/geo";
+import { addCoRiders, runMatchingRetryingLock } from "@/lib/co-riders";
 import { getStationById, PRESET_DESTINATIONS } from "@/lib/metro-stations";
 import { resolveDestination } from "@/lib/places";
 import { roadRoute } from "@/lib/road-route";
 import { ensureSeedData } from "@/lib/seed";
-import type { Language, Station, TripDirection, TripRequest } from "@/lib/types";
+import type { Language, TripDirection, TripRequest } from "@/lib/types";
 
 export const runtime = "nodejs";
-
-async function spawnCoRiders(
-  station: Station,
-  primary: TripRequest,
-  now: number
-): Promise<void> {
-  const db = getAdminDb();
-  const baseBearing = bearingDeg(station, primary);
-  const names = ["Rohan", "Priya"];
-  const offsets = [
-    { dKmScale: 0.85, dDeg: -8 },
-    { dKmScale: 1.15, dDeg: 9 },
-  ];
-  const count = Math.random() < 0.5 ? 1 : 2;
-  const batch = db.batch();
-
-  for (let i = 0; i < count; i++) {
-    const off = offsets[i]!;
-    const targetRoadKm = Math.max(1.2, primary.directKm * off.dKmScale);
-    const straightM = (targetRoadKm / CONFIG.ROAD_FACTOR) * 1000;
-    const pt = destinationPoint(
-      station,
-      straightM,
-      (baseBearing + off.dDeg + 360) % 360
-    );
-    const rRoute = roadRoute([station, pt]);
-    const directKm = Math.max(0.4, rRoute.km);
-    const ref = db.collection("tripRequests").doc();
-    const simReq: Omit<TripRequest, "id"> = {
-      riderId: `sim-corider-${Date.now()}-${i}`,
-      firstName: names[i]!,
-      stationId: station.id,
-      direction: primary.direction,
-      destinationName: `Near ${primary.destinationName}`,
-      locality: primary.locality || "",
-      lat: Number(pt.lat.toFixed(5)),
-      lng: Number(pt.lng.toFixed(5)),
-      directKm,
-      readyAt: primary.readyAt,
-      flexMinutes: primary.flexMinutes,
-      luggage: "none",
-      preferences: primary.preferences.includes("women-only")
-        ? ["women-only"]
-        : [],
-      language: primary.language,
-      confirmationText: "Simulated co-rider request",
-      status: "waiting",
-      poolId: null,
-      rawInput: `[Simulated co-rider toward ${primary.destinationName}]`,
-      isSimulated: true,
-      onTrain: false,
-      createdAt: now,
-    };
-    batch.set(ref, simReq);
-  }
-  await batch.commit();
-}
 
 export async function POST(req: Request) {
   const auth = await requireAuth(req);
@@ -298,12 +241,19 @@ export async function POST(req: Request) {
     const created = await db.collection("tripRequests").add(tripDoc);
     requestId = created.id;
 
-    if (process.env.DEMO_CO_RIDERS === "true") {
-      await spawnCoRiders(station, { ...tripDoc, id: requestId }, now);
-    }
   }
 
-  await runMatching(station.id);
+  await runMatchingRetryingLock(station.id, true);
+
+  // Demo co-riders on every route (opt out with DEMO_CO_RIDERS=false): if the matcher
+  // found nobody heading this way, add simulated co-riders until a pool forms.
+  if (process.env.DEMO_CO_RIDERS !== "false") {
+    const afterMatch = await db.collection("tripRequests").doc(requestId).get();
+    const current = afterMatch.data() as TripRequest | undefined;
+    if (current && current.status === "waiting" && !current.poolId) {
+      await addCoRiders(station, { ...current, id: requestId }, now);
+    }
+  }
 
   // Re-read request after immediate matching tick
   const freshSnap = await db.collection("tripRequests").doc(requestId).get();

@@ -219,8 +219,13 @@ export function evaluateCandidate(
       const latestReady = Math.max(...bestOrder.map((r) => r.readyAt));
       const arrivalMs =
         latestReady + (routeKm / CONFIG.AVG_AUTO_SPEED_KMPH) * 3_600_000;
+      // Pooling may delay a rider by at most flexMinutes vs riding alone: a 6 km ride
+      // already takes ~16 min at 22 km/h, so readyAt + flex alone would block every
+      // to_station trip longer than ~3.7 km from ever pooling.
       for (const r of bestOrder) {
-        if (arrivalMs > r.readyAt + r.flexMinutes * 60_000) {
+        const soloArrivalMs =
+          r.readyAt + (r.directKm / CONFIG.AVG_AUTO_SPEED_KMPH) * 3_600_000;
+        if (arrivalMs > soloArrivalMs + r.flexMinutes * 60_000) {
           failReason = `${r.firstName} would miss target train at station`;
           break;
         }

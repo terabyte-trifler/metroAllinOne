@@ -226,7 +226,7 @@ lastmile-pune/
 2. `POST /api/trips {station_id, audio|text, direction, on_train, women_only, first_name}` with the ID token.
 3. The handler verifies the token, calls `parseTripWithGemini`, pins the destination with `resolveDestination` (local gazetteer), optionally refines with Maps grounding (`ENABLE_MAPS_GROUNDING=true`), computes `directKm` by road (`roadRoute`, min 0.4 km).
 4. Duplicate suppression: a waiting request by the same rider in the last 2 min is updated instead of a new one created.
-5. If `DEMO_CO_RIDERS=true`, `spawnCoRiders` adds 1–2 simulated partners the matcher would pool.
+5. Unless `DEMO_CO_RIDERS=false`, if the request is still unpooled `addCoRiders` (lib/co-riders.ts) adds 2 simulated co-riders around the rider's destination, re-runs matching, and retries with tighter placements (4 levels) until the rider is pooled; unpooled co-riders are deleted.
 6. `runMatching(stationId)` runs immediately; the response returns `request_id`, status, `pool_id`, the parsed trip and `confirmation_text`.
 7. The client navigates to `/pool/[requestId]`, listens to its request and pool, polls `GET /api/trips/[id]` every 5 s as a fallback, posts `/api/match/tick` every 30 s, and plays the confirmation through `/api/speak`.
 
@@ -405,7 +405,7 @@ Priorities: **Must** (core demo), **Should** (strong value), **Could** (extra). 
 | FR-D2 | "Reset" deletes every simulated row and demo collection (paginated) and clears in-memory safety and gate state | Must |
 | FR-D3 | Seed data: 46 open stations, 3 drivers, 5 parking spaces (idempotent; re-upserts stations when `STATIONS_VERSION` changes) | Must |
 | FR-D4 | "Load sample data": every open station gets ≥ 10 riders (≈465 total) heading to real places, in three same-direction groups (3, 3, 2) checked against the real matcher plus 2 loners, giving pools in every state (open, booked awaiting driver, driver on the way / completed); Vanaz gets riders to Deccan; plus a crowd surge and parking bookings. Bulk stations skip AI review (~20 s, ~3,000 writes) | Should |
-| FR-D5 | `DEMO_CO_RIDERS=true`: each real request also gets 1–2 simulated co-riders the matcher would pool | Should |
+| FR-D5 | Unless `DEMO_CO_RIDERS=false`: an unpooled request gets 2 simulated co-riders, re-placed until the matcher pools them | Should |
 | FR-D6 | Sample parking: 4 places per station (Maha-Metro pay-and-park lot, two driveways, a society basement), with hourly usage patterns, bookings in progress and fresh, aging, stale and conflicting reports | Should |
 
 ---
@@ -484,7 +484,7 @@ Fail reasons, checked in this order (the first failing one is recorded):
 1. `max detour > 1.30` → "<Name> detour N% exceeds 30% limit (1.39×)"
 2. `min saving ratio < 0.15` → "<Name> saves N% (<15% required)"
 3. `driver ₹/km = pooledFare / routeKm < longest rider's soloFare / directKm` → "Driver ₹x/km < solo ₹y/km"
-4. `to_station` only: pickup leg minutes = (route km − last stretch) / 22 km/h × 60 > 5 → "Pickup wait …"; or arrival (latest readyAt + routeKm / 22 h) after any rider's `readyAt + flex` → "<Name> would miss target train at station".
+4. `to_station` only: pickup leg minutes = (route km − last stretch) / 22 km/h × 60 > 5 → "Pickup wait …"; or arrival (latest readyAt + routeKm / 22 h) after any rider's solo arrival (`readyAt + directKm / 22 h`) `+ flex` → "<Name> would miss target train at station".
 
 Recorded numbers: `routeKm, estFare, maxDetour, minSavingPct, driverRsPerKm, soloRsPerKm, totalSavingRs`. Candidate key = sorted request ids joined by `+`.
 
@@ -1029,7 +1029,7 @@ Response: `{ "request_id": "…", "status": "waiting", "pool_id": null, "trip": 
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | public | no | empty | Google base map (restrict to domains + Map Tiles API) |
 | `LIVE_BUS_FEED_URL` | server | no | reclaim vehicles.json | `off` disables live buses |
 | `LIVE_TRAFFIC_BASE_URL` | server | no | `https://maps.reclaim.city/pmpml/live/` | `off` disables traffic |
-| `DEMO_CO_RIDERS` | server | no | unset | `true` adds simulated co-riders (never in production) |
+| `DEMO_CO_RIDERS` | server | no | unset (on) | `false` turns off simulated co-riders |
 
 Files: `.env.example` lists all of them without secrets; `.env.local` (gitignored) holds local values; `.env.production` (committed) holds only `NEXT_PUBLIC_*`.
 
