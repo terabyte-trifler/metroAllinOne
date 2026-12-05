@@ -286,7 +286,9 @@ export default function StationControlPage() {
               ? `Tick complete: ${data.poolsFormed} formed, ${data.poolsBooked} booked.`
               : label === "sample"
                 ? `Loaded sample data across ${data.stationsSeeded} stations (${data.ridersCreated} riders, ${data.parkingSpacesCreated} spaces).`
-                : `Reset complete (${data.deleted} rows cleared).`
+                : label === "routes"
+                  ? `Formed ${data.poolsFormed} of ${data.routes} route pools across ${data.stations} stations${data.missing?.length ? ` (${data.missing.length} routes failed the matcher's rules)` : ""}.`
+                  : `Reset complete (${data.deleted} rows cleared).`
         );
         void fetchSummary();
       }
@@ -495,6 +497,17 @@ export default function StationControlPage() {
               <Database className="h-3.5 w-3.5" />
               <span>
                 {demoBusy === "sample" ? "Loading 46 stations…" : "Load sample data"}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(demoBusy)}
+              onClick={() => void runDemoAction("routes", "/api/demo/routes")}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-3 text-xs font-medium hover:border-neutral-950"
+            >
+              <Database className="h-3.5 w-3.5" />
+              <span>
+                {demoBusy === "routes" ? "Pooling every route…" : "Pools on every route"}
               </span>
             </button>
             <button
