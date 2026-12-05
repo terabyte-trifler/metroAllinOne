@@ -1,0 +1,66 @@
+# Push to main → test → deploy to Cloud Run (asia-south1).
+# Deploys only when the repository variable DEPLOY_ENABLED is "true"
+# (Settings → Secrets and variables → Actions → Variables). Until then this
+# workflow just runs the tests.
+# Auth is keyless: GitHub OIDC → Workload Identity Federation → lastmile-deployer.
+
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: gdp-event-567k33
+  REGION: asia-south1
+  SERVICE: lastmile-pune
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/899797858207/locations/global/workloadIdentityPools/github/providers/metroallinone
+          service_account: lastmile-deployer@gdp-event-567k33.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" --source . \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --service-account "lastmile-runtime@$PROJECT_ID.iam.gserviceaccount.com" \
+            --allow-unauthenticated --min-instances 1 --max-instances 3 --memory 1Gi --timeout 300 \
+            --set-secrets GEMINI_API_KEY=gemini-api-key:latest \
+            --set-env-vars "^@^GEMINI_MODEL=gemini-flash-lite-latest@GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-flash-latest@GEMINI_TTS_MODEL=gemini-3.8-flash-tts@GEMINI_TTS_FALLBACK_MODELS=gemini-2.5-flash-preview-tts@FIREBASE_STORAGE_BUCKET=$PROJECT_ID.firebasestorage.app@GOOGLE_CLOUD_PROJECT=$PROJECT_ID" \
+            --quiet
+
+      - name: Health check
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')
+          curl -fsS "$URL/api/healthz"

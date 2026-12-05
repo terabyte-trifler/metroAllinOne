@@ -39,6 +39,15 @@ npm run data:bus     # -> public/data/pmpml/*
 
 With `OPS_PASSCODE` unset, Station Control, Platform Safety and the Exit-Gate counter open for anyone, including **Reset**. That is intended for demos. To lock them again, set `OPS_PASSCODE` (e.g. `--set-secrets OPS_PASSCODE=ops-passcode:latest`) and the passcode form comes back.
 
+### Continuous deployment (GitHub → Cloud Run)
+
+`.github/workflows/deploy.yml` runs typecheck + tests on every push to `main`, then deploys to Cloud Run when the repository variable `DEPLOY_ENABLED` is `true`. Auth is keyless (Workload Identity Federation, limited to this repo's `main`).
+
+```bash
+gh variable set DEPLOY_ENABLED --body true   # turn auto-deploy on
+gh variable set DEPLOY_ENABLED --body false  # pause it
+```
+
 ### Cloud Run Deployment (`asia-south1`)
 
 ```bash
